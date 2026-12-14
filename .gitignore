@@ -1,0 +1,5 @@
+.build/
+*.so
+*.AppImage
+*.AppDir/
+squashfs-root/
