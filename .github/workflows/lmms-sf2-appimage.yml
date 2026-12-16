@@ -1,0 +1,147 @@
+---
+name: lmms-sf2-appimage
+'on':
+  workflow_dispatch:
+    inputs:
+      lmms_ref:
+        description: Commit/tag do LMMS a compilar
+        required: true
+        default: 34aab9fd0609feb62abe7ac6382b7c8ec43abb1d
+      tag:
+        description: Tag da release que recebe o AppImage
+        required: true
+        default: lmms-1.3.0-alpha-sf2
+  push:
+    paths:
+      - .github/workflows/lmms-sf2-appimage.yml
+permissions:
+  contents: write
+concurrency:
+  group: lmms-sf2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  appimage:
+    name: linux-x86_64-sf2
+    runs-on: ubuntu-22.04
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: 1
+      DEBIAN_FRONTEND: noninteractive
+      LMMS_REPO: https://github.com/LMMS/lmms
+      LMMS_REF: ${{ inputs.lmms_ref || '34aab9fd0609feb62abe7ac6382b7c8ec43abb1d' }}
+      RELEASE_TAG: ${{ inputs.tag || 'lmms-1.3.0-alpha-sf2' }}
+      CMAKE_OPTS: >-
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        -DTARGET_UARCH=official
+        -DUSE_COMPILE_CACHE=ON
+        -DWANT_SF2=ON
+        -DWANT_GIG=ON
+        -DWANT_VST=ON
+        -DWANT_DEBUG_CPACK=ON
+      CCACHE_MAXSIZE: 0
+      CCACHE_NOCOMPRESS: 1
+    steps:
+      - name: Configure git
+        run: git config --global --add safe.directory '*'
+      - name: Fetch LMMS at ${{ env.LMMS_REF }}
+        run: |
+          git clone --filter=blob:none --no-checkout "$LMMS_REPO" lmms
+          cd lmms
+          git checkout "$LMMS_REF"
+          git submodule update --init --recursive --depth 1
+          git log -1 --format='%H %s'
+      - name: Set up environment
+        run: |
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" | tee -a "$GITHUB_ENV"
+      - name: Clone fltk
+        uses: actions/checkout@v7
+        with:
+          repository: fltk/fltk
+          path: fltk
+          ref: 27d991f046bdebb12bfd58f7c05a19f135979c29
+          fetch-depth: 1
+      - name: Configure winehq
+        continue-on-error: true
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo mkdir -pm755 /etc/apt/keyrings
+          wget -O - https://dl.winehq.org/wine-builds/winehq.key | \
+          sudo gpg --dearmor -o /etc/apt/keyrings/winehq-archive.key -
+          sudo wget -NP /etc/apt/sources.list.d/ \
+          https://dl.winehq.org/wine-builds/ubuntu/dists/$(lsb_release -cs)/winehq-$(lsb_release -cs).sources
+      - name: Install packages
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            $(xargs < lmms/.github/workflows/deps-ubuntu-24.04-gcc.txt)
+          sudo apt-get install -y --install-recommends \
+            $(xargs < lmms/.github/workflows/deps-ubuntu-24.04-fltk.txt)
+          sudo apt-get install -y --no-install-recommends \
+            g++-multilib gcc-multilib || true
+          sudo apt-get install -y --install-recommends \
+            winehq-devel wine-devel-dev || echo "winehq indisponível, seguindo sem VST de 32 bits"
+          echo "--- versões ---"
+          cmake --version | head -1
+          pkg-config --modversion fluidsynth
+          dpkg-query -W -f='${Version}\n' libfluidsynth-dev
+      - name: Cache ccache data
+        uses: actions/cache@v6
+        with:
+          key: ccache-sf2-${{ env.LMMS_REF }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-sf2-${{ env.LMMS_REF }}-
+          path: ~/.cache/ccache
+      - name: Configure and install fltk
+        run: |
+          cmake -S fltk -B fltk/build -DFLTK_BUILD_SHARED_LIBS=ON -DFLTK_BACKEND_WAYLAND=ON \
+            -DFLTK_USE_LIBDECOR_GTK=OFF -DFLTK_BUILD_TEST=OFF -DFLTK_BUILD_GL=OFF
+          cmake --build fltk/build
+          sudo cmake --install fltk/build --prefix /usr
+      - name: Configure LMMS
+        run: |
+          ccache --zero-stats
+          source /opt/qt5*/bin/qt5*-env.sh 2>/dev/null || true
+          cmake -S lmms -B lmms/build $CMAKE_OPTS 2>&1 | tee /tmp/configure.log
+      - name: Assert SoundFont2 enabled
+        run: |
+          grep -E "SoundFont2 player|FluidSynth" /tmp/configure.log || true
+          if ! grep -q "SoundFont2 player *: OK" /tmp/configure.log; then
+            echo "::error::FluidSynth não encontrado pelo CMake, o build sairia sem SF2."
+            exit 1
+          fi
+      - name: Build LMMS
+        run: cmake --build lmms/build
+      - name: Package AppImage
+        run: cmake --build lmms/build --target package
+      - name: Verify SF2 inside the AppImage
+        run: |
+          set -x
+          APPIMAGE=$(ls lmms/build/lmms-*.AppImage | head -1)
+          echo "APPIMAGE=$APPIMAGE" >> "$GITHUB_ENV"
+          "$APPIMAGE" --appimage-extract >/dev/null
+          ls squashfs-root/usr/lib | grep -i fluidsynth
+          ls squashfs-root/usr/lib/lmms | grep -i -E 'sf2|soundfont'
+          ldd squashfs-root/usr/lib/lmms/libsf2player.so | grep -i fluidsynth
+          strings squashfs-root/usr/lib/lmms/libsf2player.so | grep -i -m3 fluidsynth
+      - name: Rename asset
+        run: |
+          SHORT=$(basename "$APPIMAGE" .AppImage | sed 's/^lmms-//')
+          ASSET="LMMS-${SHORT}-sf2-x86_64.AppImage"
+          cp "$APPIMAGE" "$ASSET"
+          echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+          ls -lh "$ASSET"
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: lmms-sf2-appimage
+          path: ${{ env.ASSET }}
+          archive: false
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "LMMS 1.3.0-alpha com SoundFont2 (SF2/FluidSynth)" \
+              --notes-file .github/sf2-release-notes.md
+          gh release upload "$RELEASE_TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --clobber
