@@ -10,10 +10,7 @@ name: lmms-sf2-appimage
       tag:
         description: Tag da release que recebe o AppImage
         required: true
-        default: lmms-1.3.0-alpha-sf2
-  push:
-    paths:
-      - .github/workflows/lmms-sf2-appimage.yml
+        default: lmms-1.3.0-alpha-flstyle2-sf2
 permissions:
   contents: write
 concurrency:
@@ -21,16 +18,16 @@ concurrency:
   cancel-in-progress: true
 jobs:
   appimage:
-    name: linux-x86_64-sf2
+    name: linux-x86_64-sf2-flstyle
     runs-on: ubuntu-22.04
     env:
       APPIMAGE_EXTRACT_AND_RUN: 1
       DEBIAN_FRONTEND: noninteractive
       LMMS_REPO: https://github.com/LMMS/lmms
       LMMS_REF: ${{ inputs.lmms_ref || '34aab9fd0609feb62abe7ac6382b7c8ec43abb1d' }}
-      RELEASE_TAG: ${{ inputs.tag || 'lmms-1.3.0-alpha-sf2' }}
+      RELEASE_TAG: ${{ inputs.tag || 'lmms-1.3.0-alpha-flstyle2-sf2' }}
       CMAKE_OPTS: >-
-        -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        -DCMAKE_BUILD_TYPE=Release
         -DTARGET_UARCH=official
         -DUSE_COMPILE_CACHE=ON
         -DWANT_SF2=ON
@@ -40,6 +37,8 @@ jobs:
       CCACHE_MAXSIZE: 0
       CCACHE_NOCOMPRESS: 1
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
       - name: Configure git
         run: git config --global --add safe.directory '*'
       - name: Fetch LMMS at ${{ env.LMMS_REF }}
@@ -72,7 +71,8 @@ jobs:
         run: |
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends \
-            $(xargs < lmms/.github/workflows/deps-ubuntu-24.04-gcc.txt)
+            $(xargs < lmms/.github/workflows/deps-ubuntu-24.04-gcc.txt) \
+            librubberband-dev
           sudo apt-get install -y --install-recommends \
             $(xargs < lmms/.github/workflows/deps-ubuntu-24.04-fltk.txt)
           sudo apt-get install -y --no-install-recommends \
@@ -81,7 +81,7 @@ jobs:
             winehq-devel wine-devel-dev || echo "winehq indisponível, seguindo sem VST de 32 bits"
           echo "--- versões ---"
           cmake --version | head -1
-          pkg-config --modversion fluidsynth
+          pkg-config --modversion fluidsynth rubberband
           dpkg-query -W -f='${Version}\n' libfluidsynth-dev
       - name: Cache ccache data
         uses: actions/cache@v6
@@ -110,38 +110,65 @@ jobs:
           fi
       - name: Build LMMS
         run: cmake --build lmms/build
-      - name: Package AppImage
-        run: cmake --build lmms/build --target package
-      - name: Verify SF2 inside the AppImage
+      - name: Build flstyle module
         run: |
-          set -x
+          OUT="$PWD/libflstyle.so" bash build.sh
+          ls -lh libflstyle.so
+      - name: Package AppImage (LMMS com SF2)
+        run: cmake --build lmms/build --target package
+      - name: Extract AppImage and verify SF2
+        run: |
+          rm -rf squashfs-root
           APPIMAGE=$(ls lmms/build/lmms-*.AppImage | head -1)
           echo "APPIMAGE=$APPIMAGE" >> "$GITHUB_ENV"
           "$APPIMAGE" --appimage-extract >/dev/null
           ls squashfs-root/usr/lib | grep -i fluidsynth
           ls squashfs-root/usr/lib/lmms | grep -i -E 'sf2|soundfont'
           ldd squashfs-root/usr/lib/lmms/libsf2player.so | grep -i fluidsynth
-          strings squashfs-root/usr/lib/lmms/libsf2player.so | grep -i -m3 fluidsynth
-      - name: Rename asset
+      - name: Inject flstyle module and libraries
         run: |
-          SHORT=$(basename "$APPIMAGE" .AppImage | sed 's/^lmms-//')
-          ASSET="LMMS-${SHORT}-sf2-x86_64.AppImage"
-          cp "$APPIMAGE" "$ASSET"
+          set -eux
+          cp libflstyle.so squashfs-root/usr/lib/lmms/libflstyle.so
+          cp -L /usr/lib/x86_64-linux-gnu/librubberband.so.2 squashfs-root/usr/lib/
+          cp -L /usr/lib/x86_64-linux-gnu/libfftw3.so.3 squashfs-root/usr/lib/
+          ls -lh squashfs-root/usr/lib/lmms/libflstyle.so
+          ls -l squashfs-root/usr/lib/librubberband.so.2 squashfs-root/usr/lib/libfftw3.so.3
+          chmod -R a+rX squashfs-root
+          chmod a+rx squashfs-root/AppRun
+      - name: Repack final AppImage
+        run: |
+          set -eux
+          curl -fsSL -o appimagetool-x86_64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+          ASSET="LMMS-1.3.0-alpha-FLstyle2-sf2-x86_64.AppImage"
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage squashfs-root "$ASSET" --no-appstream
           echo "ASSET=$ASSET" >> "$GITHUB_ENV"
           ls -lh "$ASSET"
+      - name: Verify final AppImage
+        run: |
+          set -eux
+          rm -rf verify
+          mkdir verify
+          cd verify
+          "../$ASSET" --appimage-extract >/dev/null
+          ls squashfs-root/usr/lib | grep -i -E 'fluidsynth|rubberband|fftw'
+          ls squashfs-root/usr/lib/lmms | grep -i -E 'sf2player|flstyle'
+          ldd squashfs-root/usr/lib/lmms/libsf2player.so | grep -i fluidsynth
+          ldd squashfs-root/usr/lib/lmms/libflstyle.so | grep -i -E 'rubberband|sndfile'
+          test -x squashfs-root/AppRun
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v7
         with:
-          name: lmms-sf2-appimage
+          name: lmms-sf2-flstyle-appimage
           path: ${{ env.ASSET }}
           archive: false
       - name: Publish release
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "LMMS 1.3.0-alpha com SoundFont2 (SF2/FluidSynth)" \
+              --title "LMMS 1.3.0-alpha FLstyle2 com SoundFont2 (SF2/FluidSynth)" \
               --notes-file .github/sf2-release-notes.md
           gh release upload "$RELEASE_TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --clobber

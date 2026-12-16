@@ -57,12 +57,14 @@ Copie `libflstyle.so` para a pasta de plugins do LMMS (`lib/lmms/`, ao lado de `
 abra o LMMS. Na máquina que for rodar também é preciso `sudo apt install librubberband2`.
 Para gerar um AppImage com tudo dentro, veja [docs/EMPACOTAR-APPIMAGE.md](docs/EMPACOTAR-APPIMAGE.md).
 
-### AppImage do LMMS com SoundFont2 (SF2)
+### AppImage do LMMS com SoundFont2 (SF2) e FLstyle2
 
 O workflow `.github/workflows/lmms-sf2-appimage.yml` compila o LMMS 1.3.0-alpha (commit `34aab9f`)
 com `-DWANT_SF2=ON`, confere no resumo do CMake que o FluidSynth foi encontrado
-(`SoundFont2 player : OK`), gera o AppImage e o publica na aba Releases com a tag
-`lmms-1.3.0-alpha-sf2`. Para rodar de novo: Actions → `lmms-sf2-appimage` → Run workflow.
+(`SoundFont2 player : OK`), compila o `libflstyle.so` com `build.sh`, injeta o módulo junto com
+`librubberband.so.2` e `libfftw3.so.3` no AppImage do LMMS (que já leva `libsf2player.so` e
+`libfluidsynth.so.3`), reempacota e publica na aba Releases com a tag
+`lmms-1.3.0-alpha-flstyle2-sf2`. Para rodar de novo: Actions → `lmms-sf2-appimage` → Run workflow.
 
 `LMMS_FLSTYLE_DEBUG=1 lmms` mostra no terminal o que o módulo está fazendo.
 
