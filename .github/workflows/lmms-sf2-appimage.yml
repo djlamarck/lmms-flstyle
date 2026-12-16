@@ -19,7 +19,7 @@ concurrency:
 jobs:
   appimage:
     name: linux-x86_64-sf2-flstyle
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     env:
       APPIMAGE_EXTRACT_AND_RUN: 1
       DEBIAN_FRONTEND: noninteractive
@@ -86,9 +86,9 @@ jobs:
       - name: Cache ccache data
         uses: actions/cache@v6
         with:
-          key: ccache-sf2-${{ env.LMMS_REF }}-${{ github.run_id }}
+          key: ccache-sf2-24.04-${{ env.LMMS_REF }}-${{ github.run_id }}
           restore-keys: |
-            ccache-sf2-${{ env.LMMS_REF }}-
+            ccache-sf2-24.04-${{ env.LMMS_REF }}-
           path: ~/.cache/ccache
       - name: Configure and install fltk
         run: |
