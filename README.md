@@ -66,6 +66,25 @@ com `-DWANT_SF2=ON`, confere no resumo do CMake que o FluidSynth foi encontrado
 `libfluidsynth.so.3`), reempacota e publica na aba Releases com a tag
 `lmms-1.3.0-alpha-flstyle2-sf2`. Para rodar de novo: Actions → `lmms-sf2-appimage` → Run workflow.
 
+> **Atenção:** o AppImage gerado por esse workflow compila um LMMS *diferente* do que este módulo acompanha
+> (por exemplo, build-id `e8f3b533…` em vez de `222f4124…`). O módulo confere o build-id e **se desativa** nele
+> (`AVISO: este módulo foi feito para outro build do LMMS … desativado`): o SoundFont2 funciona, mas os atalhos,
+> o arrastar áudio, o BPM e o editor de clipe ficam desligados.
+
+### SoundFont2 sem recompilar o LMMS
+
+Para o LMMS 1.3.0-alpha original (compilado sem FluidSynth) dá para ter SoundFont2 **sem recompilar o núcleo**:
+`sf2/` compila só o `libsf2player.so`, o `libmidiimport.so` e uma `libfluidsynth` mínima, que funcionam junto com
+o módulo FLstyle:
+
+```bash
+bash sf2/build-fluidsynth.sh   # libfluidsynth.so.3 mínima (só o sintetizador)
+bash sf2/build-sf2.sh          # libsf2player.so e libmidiimport.so
+```
+
+Explicação, instalação e como o SoundFont padrão é escolhido: [docs/SF2.md](docs/SF2.md). Na aba Releases fica o
+AppImage pronto com tudo junto (LMMS original + FLstyle + SF2).
+
 `LMMS_FLSTYLE_DEBUG=1 lmms` mostra no terminal o que o módulo está fazendo.
 
 ## Como funciona

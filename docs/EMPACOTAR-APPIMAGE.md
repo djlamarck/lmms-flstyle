@@ -21,6 +21,14 @@ Resumo do processo usado para gerar o AppImage autossuficiente. Parte de um LMMS
    cp -L /usr/lib/x86_64-linux-gnu/librubberband.so.2 /usr/lib/x86_64-linux-gnu/libfftw3.so.3 LMMS.AppDir/usr/lib/
    ```
 
+   Para incluir o SoundFont2 (veja [SF2.md](SF2.md)), copie também os plugins e a `libfluidsynth` mínima
+   (o `libmidiimport.so` substitui o original):
+
+   ```bash
+   cp libsf2player.so libmidiimport.so LMMS.AppDir/usr/lib/lmms/
+   cp -a libfluidsynth.so.3.2.2 LMMS.AppDir/usr/lib/ && ln -sf libfluidsynth.so.3.2.2 LMMS.AppDir/usr/lib/libfluidsynth.so.3
+   ```
+
 3. Ajuste as permissões e gere o AppImage com o `appimagetool`:
 
    ```bash
