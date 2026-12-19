@@ -4,7 +4,9 @@
  * (parte do módulo libflstyle.so; ver flstyle.cpp)
  *
  *  - Soltar um arquivo de áudio no Song Editor cria um clipe de áudio numa faixa de amostra
- *    (a faixa sob o mouse, se for de amostra; senão, uma faixa nova), na posição do mouse.
+ *    (comportamento original, mantido), na posição do mouse.
+ *  - Soltar um arquivo de áudio no Pattern Editor (sequencer nativo) cria um canal
+ *    InstrumentTrack + AudioFileProcessor com clipes de passos (16 passos) para fazer patterns.
  *    Antes disso o BPM do arquivo é estimado e você escolhe: ajustar ao BPM do projeto
  *    (cria uma cópia esticada) ou manter como está.
  *  - Clique duplo num clipe de áudio abre uma janela com BPM, tom (pitch), ganho, normalizar,
@@ -53,6 +55,7 @@
 #include <thread>
 
 #include "fldsp.h"
+#include "flrack.h"
 
 #include "ComboBox.h"
 #include "ComboBoxModel.h"
@@ -850,7 +853,9 @@ bool flaudioHandleEvent(QObject* watched, QEvent* ev)
 	case QEvent::DragMove:
 	{
 		auto* de = static_cast<QDragMoveEvent*>(ev);
-		if (!ancestorInheriting(w, "lmms::gui::SongEditor")) { return false; }
+		const bool inPatternEditor = ancestorInheriting(w, "lmms::gui::PatternEditorWindow") != nullptr;
+		const bool inSongEditor = ancestorInheriting(w, "lmms::gui::SongEditor") != nullptr;
+		if (!inPatternEditor && !inSongEditor) { return false; }
 		if (audioPathsFromMime(de->mimeData()).isEmpty()) { return false; }
 		de->acceptProposedAction();
 		return true;
@@ -858,6 +863,14 @@ bool flaudioHandleEvent(QObject* watched, QEvent* ev)
 	case QEvent::Drop:
 	{
 		auto* de = static_cast<QDropEvent*>(ev);
+		if (ancestorInheriting(w, "lmms::gui::PatternEditorWindow"))
+		{
+			const QStringList paths = audioPathsFromMime(de->mimeData());
+			if (paths.isEmpty()) { return false; }
+			de->acceptProposedAction();
+			QTimer::singleShot(0, [paths]() { flpatternDropFiles(paths); });
+			return true;
+		}
 		QWidget* se = ancestorInheriting(w, "lmms::gui::SongEditor");
 		if (!se) { return false; }
 		const QStringList paths = audioPathsFromMime(de->mimeData());
@@ -991,6 +1004,7 @@ void sendDrop(QWidget* se, const QPoint& global, const QString& file)
 
 void flaudioSelfTest()
 {
+	qputenv("LMMS_FLSTYLE_CLIPDROP", "1");
 	QWidget* se = findSongEditor();
 	if (!se) { std::fprintf(stderr, "[flaudio-test] SongEditor não encontrado\n"); return; }
 	// o teste de notas deixa o Piano Roll aberto por cima do Song Editor: fecha

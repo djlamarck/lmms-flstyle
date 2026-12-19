@@ -12,10 +12,10 @@ OUT="${OUT:-$HERE/libflstyle.so}"
 for cmd in g++ curl tar pkg-config; do
 	command -v "$cmd" >/dev/null || { echo "faltando o programa: $cmd" >&2; exit 1; }
 done
-for pkg in Qt5Widgets Qt5Xml rubberband sndfile samplerate; do
+for pkg in Qt5Widgets Qt5Xml rubberband sndfile samplerate libpulse-simple; do
 	pkg-config --exists "$pkg" || {
 		echo "faltando o pacote de desenvolvimento: $pkg" >&2
-		echo "Ubuntu/Zorin: sudo apt install g++ qtbase5-dev librubberband-dev libsndfile1-dev libsamplerate0-dev libfftw3-dev" >&2
+		echo "Ubuntu/Zorin: sudo apt install g++ qtbase5-dev librubberband-dev libsndfile1-dev libsamplerate0-dev libfftw3-dev libpulse-dev" >&2
 		exit 1
 	}
 done
@@ -51,7 +51,7 @@ EOT
 echo "Compilando..."
 # shellcheck disable=SC2046
 g++ -std=c++20 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wno-unused-function -Wno-unused-parameter \
-	-I"$WORK/gen" -I"$WORK/lmms/include" $(pkg-config --cflags Qt5Widgets Qt5Xml) \
-	"$HERE/src/flstyle.cpp" "$HERE/src/flaudio.cpp" "$HERE/src/fldsp.cpp" \
-	-o "$OUT" $(pkg-config --libs Qt5Widgets Qt5Xml rubberband sndfile)
+	-I"$WORK/gen" -I"$WORK/lmms/include" $(pkg-config --cflags Qt5Widgets Qt5Xml libpulse-simple) \
+	"$HERE/src/flstyle.cpp" "$HERE/src/flaudio.cpp" "$HERE/src/flrack.cpp" "$HERE/src/fldsp.cpp" \
+	-Wl,-rpath,'$ORIGIN/..' -o "$OUT" $(pkg-config --libs Qt5Widgets Qt5Xml rubberband sndfile)
 echo "Pronto: $OUT"

@@ -56,6 +56,8 @@ using namespace lmms::gui;
 // definido em flaudio.cpp (arrastar áudio, BPM, editor de clipe de áudio)
 bool flaudioHandleEvent(QObject* watched, QEvent* ev);
 void flaudioSelfTest();
+// definido em flrack.cpp (drop no Pattern Editor nativo, transporte e gravação vocal FL)
+#include "flrack.h"
 
 namespace
 {
@@ -596,6 +598,7 @@ void selfTest()
 	}
 	else { std::fprintf(stderr, "[flstyle-test] nenhum clipe MIDI com notas encontrado\n"); }
 	std::fprintf(stderr, "[flstyle-test] FIM\n");
+	if (!qEnvironmentVariableIsSet("LMMS_FLSTYLE_NOAUDIOTEST")) { flrackSelfTest(); fltransportSelfTest(); }
 	if (!qEnvironmentVariableIsSet("LMMS_FLSTYLE_NOAUDIOTEST")) { flaudioSelfTest(); }
 }
 
@@ -612,6 +615,7 @@ __attribute__((constructor)) void flstyleInit()
 	}
 	g_filter = new Filter(QCoreApplication::instance());
 	QCoreApplication::instance()->installEventFilter(g_filter);
+	flrackInit();
 	LOG("ativo (build-id %s)", id.constData());
 	if (qEnvironmentVariableIsSet("LMMS_FLSTYLE_SELFTEST"))
 	{

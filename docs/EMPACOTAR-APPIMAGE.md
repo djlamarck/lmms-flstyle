@@ -29,6 +29,13 @@ Resumo do processo usado para gerar o AppImage autossuficiente. Parte de um LMMS
    cp -a libfluidsynth.so.3.2.2 LMMS.AppDir/usr/lib/ && ln -sf libfluidsynth.so.3.2.2 LMMS.AppDir/usr/lib/libfluidsynth.so.3
    ```
 
+   Para a gravação vocal via PulseAudio, copie também a `libpulse-simple` (carregada via `dlopen` pelo
+   módulo FLstyle):
+
+   ```bash
+   cp -L /usr/lib/x86_64-linux-gnu/libpulse-simple.so.0 LMMS.AppDir/usr/lib/
+   ```
+
 3. Ajuste as permissões e gere o AppImage com o `appimagetool`:
 
    ```bash

@@ -8,6 +8,13 @@ do LMMS não é alterado.
 
 ## O que faz
 
+**Pattern Editor (sequencer nativo)**
+- Abra o **Pattern Editor** (`Ctrl+2`, botão do topo ou `F6`) e arraste arquivo(s) de áudio para ele.
+- Cada arquivo vira um canal `InstrumentTrack + AudioFileProcessor` no padrão atual, com os **botões de
+  passos nativos de 16 passos** para montar patterns. Não há janela separada de Channel Rack: o sequencer é
+  o próprio Pattern Editor do LMMS.
+- `PAT`/`SONG` na barra do topo alternam a reprodução entre o pattern em loop e o Song Editor.
+
 **Song Editor**
 - `Ctrl+C` / `Ctrl+X` copiam e recortam os clipes selecionados (sem seleção, agem no clipe sob o mouse).
 - `Ctrl+V` cola no cursor de reprodução; com o mouse sobre outra trilha do mesmo tipo, cola nela.
@@ -18,10 +25,20 @@ do LMMS não é alterado.
 - `Ctrl+B` duplica as notas selecionadas logo depois delas.
 
 **Arrastar áudio para o projeto**
-- Soltar um arquivo de áudio (wav, mp3, ogg, flac, aif...) no Song Editor cria um clipe de áudio numa
+- Soltar um arquivo de áudio (wav, mp3, ogg, flac, aif...) no **Song Editor** cria um clipe de áudio numa
   faixa de amostra: a faixa sob o mouse, se for de amostra, ou uma faixa nova. A posição segue o mouse e o snap.
 - O BPM do arquivo é estimado e você escolhe **Ajustar ao BPM do projeto** (cria uma cópia esticada)
   ou **Manter como está**. O valor é editável (`÷2`, `×2`, "o arquivo tem N compassos").
+- Soltar no **Pattern Editor** cria canais de áudio com clipes de passos (16 passos) no padrão atual,
+  prontos para programar sequências.
+
+**Transporte e gravação vocal (estilo FL Studio)**
+- Barra superior compacta com ações de projeto, metrônomo, `PAT`/`SONG`, Stop/Play/Record, `ARM`, `MON`,
+  medidor de nível, `VOCAL`, tempo/posição, editores, volume mestre e CPU, usando as cores originais do
+  LMMS (tema escuro e verdes `#08993E`/`#02ee89`).
+- `VOCAL` (ou `F9`) abre o painel de gravação; `F10` grava/para. A captura usa o microfone padrão via
+  PulseAudio/PipeWire, salva um WAV em `<amostras do usuário>/FL-style/recordings/` e insere uma
+  `SampleTrack` com `SampleClip` no Song Editor na posição do playhead.
 
 **Clique duplo num clipe de áudio**
 - Abre uma janela com BPM/tempo, tom (semitons e cents, sem mudar a duração), ganho, normalizar,
@@ -47,14 +64,15 @@ do LMMS não é alterado.
 Precisa de `g++`, `curl` e dos pacotes de desenvolvimento (Ubuntu/Zorin):
 
 ```bash
-sudo apt install g++ qtbase5-dev librubberband-dev libsndfile1-dev libsamplerate0-dev libfftw3-dev
+sudo apt install g++ qtbase5-dev librubberband-dev libsndfile1-dev libsamplerate0-dev libfftw3-dev libpulse-dev
 bash build.sh        # gera ./libflstyle.so (baixa os cabeçalhos do LMMS 34aab9f sozinho)
 ```
 
 ## Usar
 
 Copie `libflstyle.so` para a pasta de plugins do LMMS (`lib/lmms/`, ao lado de `libamplifier.so` etc.) e
-abra o LMMS. Na máquina que for rodar também é preciso `sudo apt install librubberband2`.
+abra o LMMS. Na máquina que for rodar também é preciso `sudo apt install librubberband2` e
+`libpulse-simple.so.0` (do pacote `libpulse0`), carregada em tempo de execução para a gravação vocal.
 Para gerar um AppImage com tudo dentro, veja [docs/EMPACOTAR-APPIMAGE.md](docs/EMPACOTAR-APPIMAGE.md).
 
 ### AppImage do LMMS com SoundFont2 (SF2) e FLstyle2
@@ -83,7 +101,8 @@ bash sf2/build-sf2.sh          # libsf2player.so e libmidiimport.so
 ```
 
 Explicação, instalação e como o SoundFont padrão é escolhido: [docs/SF2.md](docs/SF2.md). Na aba Releases fica o
-AppImage pronto com tudo junto (LMMS original + FLstyle + SF2).
+AppImage pronto com tudo junto (LMMS original + FLstyle + SF2), incluindo o asset
+`LMMS-1.3.0-alpha-FLstyle-SF2-x86_64-FLPattern.AppImage`.
 
 `LMMS_FLSTYLE_DEBUG=1 lmms` mostra no terminal o que o módulo está fazendo.
 
